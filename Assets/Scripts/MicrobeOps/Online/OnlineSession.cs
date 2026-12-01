@@ -170,7 +170,12 @@ public class OnlineSession
         catch (CloudCodeException e)
         {
             Debug.LogWarning($"[Online] {function} falló: {e.Message}");
-            return new MatchResponse { Ok = false, Code = "ServerError", Message = e.Message };
+            return new MatchResponse
+            {
+                Ok = false,
+                Code = "ServerError",
+                Message = "El servidor no pudo completar la operación. Intenta de nuevo."
+            };
         }
     }
 

@@ -537,8 +537,9 @@ public class OnlineGameManager : MonoBehaviour
             {
                 ui = UiState.Lobby;
                 status = response.Message ?? response.Code;
+                if (response.Code != "ServerError" && response.Code != "NoReply")
+                    await session.LeaveRoomAsync();
                 SyncLobby();
-                await session.LeaveRoomAsync();
                 return;
             }
             state = null;
@@ -595,7 +596,29 @@ public class OnlineGameManager : MonoBehaviour
     {
         joinCode = (code ?? "").Trim();
         if (joinCode.Length == 0) return;
-        Fire(EnterRoomAsync(() => session.JoinRoomAsync(joinCode)));
+        Fire(EnterRoomAsync(JoinByCodeAsync));
+    }
+
+    private async Task JoinByCodeAsync()
+    {
+        try
+        {
+            await session.JoinRoomAsync(joinCode);
+        }
+        catch (Unity.Services.Multiplayer.SessionException e)
+        {
+            var message = e.Error switch
+            {
+                Unity.Services.Multiplayer.SessionError.InvalidParameter => "Código inválido. Copia el código que aparece en la sala de tu rival.",
+                Unity.Services.Multiplayer.SessionError.Unknown when
+                    e.Message.IndexOf("contains an invalid character", StringComparison.OrdinalIgnoreCase) >= 0 =>
+                    "Código inválido. Copia el código que aparece en la sala de tu rival.",
+                Unity.Services.Multiplayer.SessionError.SessionNotFound or
+                Unity.Services.Multiplayer.SessionError.SessionDeleted => "No se encontró la sala. Pide a tu rival el código de una sala activa.",
+                _ => e.Message
+            };
+            throw new InvalidOperationException(message, e);
+        }
     }
 
     private void OnLobbyResume() =>
@@ -694,7 +717,7 @@ public class OnlineGameManager : MonoBehaviour
                 joinCode = GUILayout.TextField(joinCode, 8, fieldStyle, GUILayout.Height(40));
                 GUI.enabled = joinCode.Trim().Length > 0;
                 if (GUILayout.Button("Unirse", buttonStyle, GUILayout.Height(50)))
-                    Fire(EnterRoomAsync(() => session.JoinRoomAsync(joinCode)));
+                    OnLobbyJoin(joinCode);
                 GUI.enabled = true;
                 if (!string.IsNullOrEmpty(session.SavedSessionId) &&
                     GUILayout.Button("Reanudar partida anterior", buttonStyle, GUILayout.Height(40)))

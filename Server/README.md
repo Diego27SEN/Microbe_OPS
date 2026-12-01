@@ -33,7 +33,7 @@ Requisitos: [.NET SDK 10](https://dotnet.microsoft.com/download), Node.js y la C
 
 1. En el [Dashboard de Unity](https://cloud.unity.com) crear/elegir un proyecto y un entorno; vincularlo en Unity (*Edit ▸ Project Settings ▸ Services*).
 
-   > **Entorno de desarrollo actual:** `development` (`48d5390d-be05-4128-a5a7-c4253d8597e0`) en el proyecto **MicrobeOPS** (`76a77e2c-e19d-48a2-bc14-0e012e22cb9b`). Unity debe apuntar a ese mismo proyecto y entorno. No despliegues a `production` hasta validar el flujo completo en `development`.
+   > **Entorno de desarrollo actual:** `development` (`54906b06-0966-4987-87b8-9c983d1c00bf`) en el proyecto **MicrobeOBS** (`627e7551-c7ba-4286-81ed-19b31a1465b2`). Unity debe apuntar a ese mismo proyecto y entorno. No despliegues a `production` hasta validar el flujo completo en `development`.
 
 2. Activar **Authentication** (inicio de sesión anónimo), **Multiplayer Services** (sesiones, solo para emparejar con código), **Cloud Code** y **Cloud Save**.
 3. Crear una **Service Account** y darle estos roles del proyecto:
@@ -99,7 +99,7 @@ El trabajo del módulo es obligatorio; el de trigger/scheduler es independiente 
 
 ## Estado y límites conocidos
 
-* **Desplegado en `development`, pendiente de prueba E2E.** El módulo con sus 5 endpoints, el trigger y el scheduler (cada hora; UGS no admite frecuencias menores) están desplegados en el proyecto `MicrobeOPS`. La lógica está probada con almacén y avisos falsos (`IMatchStore`, `IPlayerNotifier`); falta validar contra los servicios reales la forma exacta de las respuestas de Cloud Save (`409` en conflicto de *write lock*) y los push.
+* **Módulo desplegado en `development`.** Se comprobó contra UGS que dos perfiles pueden crear una sala, unirse mediante su código y consultar la misma partida. Queda pendiente probar una partida completa con dos clientes y validar los conflictos de escritura y los avisos. El trigger y el scheduler de barrido se despliegan aparte.
 * **Creación simultánea**: si los dos jugadores crean a la vez, un registro puede pisar al otro; `CreateMatch` lo detecta (relee y se une) pero no es una operación atómica del almacén.
 * **Emparejamiento solo por código de sala** (el id de la sala hace de `handoffId`); con Matchmaker habría que comprobar además el ticket. `GetGameConfig` aún no lee Remote Config.
 * La pantalla de partida sigue siendo provisional. El lobby de crear/unirse ya usa UI Toolkit (`Assets/UI/Online`); el dado tiene 9 caras (sin rayos X ni escudo), igual que el modo local.
