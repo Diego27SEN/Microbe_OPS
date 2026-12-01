@@ -1,3 +1,4 @@
+using System.Collections;
 using MicrobeOps.Core;
 using TMPro;
 using UnityEngine;
@@ -26,6 +27,10 @@ public class DiceController : MonoBehaviour
     public event System.Action<DiceOutcome> OnRolled;
 
     private bool locked; // true durante el turno de la IA: el jugador no puede tirar
+    private Coroutine presentation;
+    private Vector3 resultScale;
+    private Color resultColor;
+    public bool IsPresenting => presentation != null;
 
     // Modo online: el dado NO se tira aquí. El botón solo pide la tirada al servidor
     // (RollRequested) y el resultado llega después con ApplyServerRoll.
@@ -35,6 +40,11 @@ public class DiceController : MonoBehaviour
     private void Start()
     {
         if (rollButton != null) rollButton.onClick.AddListener(OnRollButtonPressed);
+        if (diceResultValue != null)
+        {
+            resultScale = diceResultValue.rectTransform.localScale;
+            resultColor = diceResultValue.color;
+        }
         UpdateUI();
     }
 
@@ -52,11 +62,13 @@ public class DiceController : MonoBehaviour
     }
 
     // Resultado del dado decidido por el servidor.
-    public void ApplyServerRoll(DiceOutcome outcome, int shots)
+    public void ApplyServerRoll(DiceOutcome outcome, int shots, bool animate)
     {
+        bool newRoll = !HasRolled;
         HasRolled = true;
         CurrentOutcome = outcome;
         RemainingShots = shots;
+        if (newRoll && animate) PresentRoll();
         UpdateUI();
     }
 
@@ -95,6 +107,7 @@ public class DiceController : MonoBehaviour
         RemainingShots = Dice.ShotsFor(result);
         Debug.Log($"Dado: {face} -> {CurrentOutcome}");
 
+        PresentRoll();
         UpdateUI();
         OnRolled?.Invoke(CurrentOutcome);
     }
@@ -110,29 +123,71 @@ public class DiceController : MonoBehaviour
     // Llámalo al terminar el turno para poder volver a tirar
     public void ResetDice()
     {
+        if (presentation != null)
+        {
+            StopCoroutine(presentation);
+            presentation = null;
+            RestoreResultStyle();
+        }
         HasRolled = false;
         RemainingShots = 0;
         CurrentOutcome = DiceOutcome.None;
         UpdateUI();
     }
 
-    private void UpdateUI()
+    private void UpdateUI(bool showResult = false)
     {
         if (rollButton != null) rollButton.interactable = !HasRolled && !locked;
-        if (diceResultValue == null) return;
+        if (diceResultValue == null || (IsPresenting && !showResult)) return;
 
         if (!HasRolled) { diceResultValue.text = ""; return; }
 
         switch (CurrentOutcome)
         {
             case DiceOutcome.Relocate: diceResultValue.text = "Mover"; break;
-            case DiceOutcome.Missile: diceResultValue.text = RemainingShots > 0 ? "2x2" : ""; break;
-            default: diceResultValue.text = RemainingShots > 0 ? RemainingShots.ToString() : ""; break;
+            case DiceOutcome.Missile: diceResultValue.text = RemainingShots > 0 ? "Misil 2×2" : ""; break;
+            default:
+                diceResultValue.text = RemainingShots == 1 ? "1 tiro" : RemainingShots == 2 ? "2 tiros" : "";
+                break;
+        }
+    }
+
+    private void PresentRoll()
+    {
+        SoundManager.Play(SoundManager.Cue.Roll);
+        if (diceResultValue != null) presentation = StartCoroutine(AnimateResult());
+    }
+
+    private IEnumerator AnimateResult()
+    {
+        var rect = diceResultValue.rectTransform;
+        var highlight = new Color(0.44f, 1f, 0.88f, resultColor.a);
+        int frame = 0;
+        foreach (float interval in new[] { 0.035f, 0.04f, 0.05f, 0.065f, 0.085f, 0.105f })
+        {
+            diceResultValue.text = (1 + (frame * 5 + 2) % Faces).ToString();
+            diceResultValue.color = highlight;
+            rect.localScale = resultScale * (1.11f + 0.12f * Mathf.Sin(frame * 1.3f));
+            frame++;
+            yield return new WaitForSecondsRealtime(interval);
         }
 
+        UpdateUI(showResult: true);
+        SoundManager.Play(SoundManager.Cue.Result);
+        for (float time = 0f; time < 0.25f; time += Time.unscaledDeltaTime)
+        {
+            float progress = Mathf.SmoothStep(0f, 1f, time / 0.25f);
+            rect.localScale = resultScale * Mathf.Lerp(1.38f, 1f, progress);
+            diceResultValue.color = Color.Lerp(highlight, resultColor, progress);
+            yield return null;
+        }
+        RestoreResultStyle();
+        presentation = null;
+    }
 
-
-
-
+    private void RestoreResultStyle()
+    {
+        diceResultValue.rectTransform.localScale = resultScale;
+        diceResultValue.color = resultColor;
     }
 }

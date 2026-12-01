@@ -43,6 +43,7 @@
 
                     <ui:VisualElement class="mode-row">
                         <ui:VisualElement class="card mode-card">
+                            <ui:VisualElement name="create-art" class="mode-art" picking-mode="Ignore" />
                             <ui:Label text="Crear partida" class="card-title" />
                             <ui:Label text="Abre una sala privada y comparte el código con tu rival."
                                       class="card-desc" />
@@ -51,6 +52,7 @@
                         </ui:VisualElement>
 
                         <ui:VisualElement class="card mode-card">
+                            <ui:VisualElement name="join-art" class="mode-art" picking-mode="Ignore" />
                             <ui:Label text="Unirse con código" class="card-title" />
                             <ui:Label text="Escribe el código que te pasó tu rival para entrar en su sala."
                                       class="card-desc" />

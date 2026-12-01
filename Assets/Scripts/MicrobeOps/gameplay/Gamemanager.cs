@@ -139,6 +139,7 @@ public class Gamemanager : MonoBehaviour
         }
 
         if (cameraController != null && cameraController.IsMoving) return; // no actuar mientras viaja la cámara
+        if (dice.IsPresenting) return;
 
         if (Phase == TurnPhase.Shooting
             && Mouse.current != null
@@ -165,7 +166,7 @@ public class Gamemanager : MonoBehaviour
 
         if (turnText != null) turnText.text = $"Colocación: {sides[index].displayName}";
         if (timerText != null) timerText.text = "";
-        Say("Pulsa Randomizar hasta que te guste la posición y luego Listo.");
+        Say("Pulsa Mezclar para cambiar la posición de tus organismos, o Listo para empezar.");
     }
 
     private void SetSetupButtons(bool visible)
@@ -482,7 +483,10 @@ public class Gamemanager : MonoBehaviour
 
     private void ApplyShot(PlayerSide target, ShotCellResult r)
     {
-        target.view.ShowShot(new Vector2Int(r.Cell.X, r.Cell.Y), r.Kind);
+        var discovered = mode == GameMode.VsAI && target.isAI && r.Kind != ShotKind.Miss
+            ? target.board.OrganismAt(r.Cell)?.Def
+            : null;
+        target.view.ShowShot(new Vector2Int(r.Cell.X, r.Cell.Y), r.Kind, hitOrganism: discovered);
         if (r.Kind == ShotKind.Sunk)
         {
             var o = target.board.Find(r.SunkOrganismId);
@@ -510,6 +514,11 @@ public class Gamemanager : MonoBehaviour
     private void EndGame()
     {
         Phase = TurnPhase.GameOver;
+        if (mode == GameMode.VsAI)
+        {
+            bacteria.view.SetOwnVisible(true);
+            ShowBoard(bacteria);
+        }
         Say($"¡{Current.displayName} gana la partida!");
     }
 
@@ -520,7 +529,7 @@ public class Gamemanager : MonoBehaviour
         firstCameraMove = false;
 
         if (cameraController != null)
-            cameraController.MoveTo(p, instant);
+            cameraController.MoveTo(side.grid, instant);
         else
             cam.transform.position = new Vector3(p.x, p.y, cam.transform.position.z);
     }

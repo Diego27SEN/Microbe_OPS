@@ -103,6 +103,15 @@
     min-height: 300px;
 }
 
+.mode-art {
+    width: 60px;
+    height: 42px;
+    margin-bottom: 12px;
+    background-size: contain;
+    background-position: left center;
+    background-repeat: no-repeat;
+}
+
 .card-title {
     color: #eef6fa;
     font-size: 26px;

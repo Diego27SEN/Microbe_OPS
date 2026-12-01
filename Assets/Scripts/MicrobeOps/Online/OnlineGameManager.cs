@@ -59,6 +59,7 @@ public class OnlineGameManager : MonoBehaviour
     private bool refreshing;
     private bool busy;                 // hay una orden en vuelo: evita dobles clics
     private bool lobbySynced;          // ya se pidió al lobby que mostrara su primera pantalla
+    private Canvas gameplayHud;
 
     private PlayerSide mine, opp;
     private GameBoard myLogic;         // solo MI tablero (el del rival nunca llega al cliente)
@@ -100,6 +101,7 @@ public class OnlineGameManager : MonoBehaviour
 
         if (lobby == null) lobby = FindFirstObjectByType<OnlineLobbyView>();
         if (lobby != null) SubscribeLobby();
+        if (messageText != null) gameplayHud = messageText.GetComponentInParent<Canvas>();
 
         Say("Modo online: conecta para empezar.");
         SyncLobby();
@@ -190,8 +192,9 @@ public class OnlineGameManager : MonoBehaviour
             return;
         }
 
+        bool playShotSounds = sidesAssigned;
         AssignSides(s);
-        DrawBoards(s);
+        DrawBoards(s, playShotSounds);
         Narrate(s, silent: first);
 
         if (s.Phase == "Finished")
@@ -205,7 +208,7 @@ public class OnlineGameManager : MonoBehaviour
 
         // El dado ya tirado en este turno (también al reconectar a mitad de turno).
         if (IsMyTurn && s.DiceResult != null && Enum.TryParse(s.DiceResult, out DiceOutcome outcome))
-            dice.ApplyServerRoll(outcome, s.RemainingShots);
+            dice.ApplyServerRoll(outcome, s.RemainingShots, animate: !first && ui == UiState.Playing);
 
         // En mi fase de reubicar no hay selección previa si el estado cambió por fuera.
         if (!(IsMyTurn && s.Phase == "Relocating")) { selectedId = null; mine.view.ClearPreview(); }
@@ -235,7 +238,7 @@ public class OnlineGameManager : MonoBehaviour
         sidesAssigned = true;
     }
 
-    private void DrawBoards(MatchStateDto s)
+    private void DrawBoards(MatchStateDto s, bool playShotSounds)
     {
         myLogic = GameBoard.FromSnapshot(s.YourBoard);
 
@@ -250,12 +253,12 @@ public class OnlineGameManager : MonoBehaviour
         foreach (var shot in s.YourBoard.Shots)
         {
             var cell = new Vector2Int(shot.X, shot.Y);
-            if (shownOnMine.Add(cell)) mine.view.ShowShot(cell, shot.Hit ? ShotKind.Hit : ShotKind.Miss);
+            if (shownOnMine.Add(cell)) mine.view.ShowShot(cell, shot.Hit ? ShotKind.Hit : ShotKind.Miss, playShotSounds);
         }
         foreach (var shot in s.OpponentShots)
         {
             var cell = new Vector2Int(shot.X, shot.Y);
-            if (shownOnOpp.Add(cell)) opp.view.ShowShot(cell, shot.Hit ? ShotKind.Hit : ShotKind.Miss);
+            if (shownOnOpp.Add(cell)) opp.view.ShowShot(cell, shot.Hit ? ShotKind.Hit : ShotKind.Miss, playShotSounds);
         }
     }
 
@@ -349,7 +352,7 @@ public class OnlineGameManager : MonoBehaviour
         bool instant = firstCameraMove;
         firstCameraMove = false;
 
-        if (cameraController != null) cameraController.MoveTo(p, instant);
+        if (cameraController != null) cameraController.MoveTo(side.grid, instant);
         else cam.transform.position = new Vector3(p.x, p.y, cam.transform.position.z);
     }
 
@@ -386,7 +389,7 @@ public class OnlineGameManager : MonoBehaviour
 
     private void HandleInput()
     {
-        if (!IsMyTurn || busy || !sidesAssigned) return;
+        if (!IsMyTurn || busy || !sidesAssigned || dice.IsPresenting) return;
         if (cameraController != null && cameraController.IsMoving) return;
 
         var mouse = Mouse.current;
@@ -492,6 +495,7 @@ public class OnlineGameManager : MonoBehaviour
 
     private async Task ConnectAsync()
     {
+        SoundManager.Play(SoundManager.Cue.Click);
         ui = UiState.Connecting;
         status = "Conectando con Unity Services...";
         SyncLobby();
@@ -526,6 +530,7 @@ public class OnlineGameManager : MonoBehaviour
     // devuelve la partida en curso si el jugador se había desconectado.
     private async Task EnterRoomAsync(Func<Task> joinRoom)
     {
+        SoundManager.Play(SoundManager.Cue.Click);
         ui = UiState.Connecting;
         status = "Entrando a la sala...";
         SyncLobby();
@@ -624,7 +629,11 @@ public class OnlineGameManager : MonoBehaviour
     private void OnLobbyResume() =>
         Fire(EnterRoomAsync(() => session.ReconnectRoomAsync()));
 
-    private void OnLobbyBack() => SceneManager.LoadScene(menuSceneName);
+    private void OnLobbyBack()
+    {
+        SoundManager.Play(SoundManager.Cue.Click);
+        SceneManager.LoadScene(menuSceneName);
+    }
 
     private void OnLobbyCancel() => Fire(LeaveAsync());
 
@@ -634,6 +643,9 @@ public class OnlineGameManager : MonoBehaviour
     // Inicializa la vista si hace falta: no depende del orden de los Start().
     private void SyncLobby()
     {
+        SoundManager.SetContext(ui == UiState.Playing || ui == UiState.Finished
+            ? SoundManager.Context.Battle : SoundManager.Context.Lobby);
+        if (gameplayHud != null) gameplayHud.enabled = ui == UiState.Playing;
         if (lobby == null || !lobby.EnsureInitialized()) return;
 
         switch (ui)

@@ -74,6 +74,8 @@ public class OnlineLobbyView : MonoBehaviour
 
         profileField = root.Q<TextField>("profile-field");
         joinCodeField = root.Q<TextField>("join-code-field");
+        SetCardArt("create-art", "macrofago");
+        SetCardArt("join-art", "ecoli");
 
         connectStatus = root.Q<Label>("connect-status");
         lobbyStatus = root.Q<Label>("lobby-status");
@@ -187,6 +189,15 @@ public class OnlineLobbyView : MonoBehaviour
     }
 
     // ---------- Utilidades ----------
+
+    private void SetCardArt(string elementName, string organismId)
+    {
+        var element = root.Q<VisualElement>(elementName);
+        var texture = Resources.Load<Texture2D>("Organisms/" + organismId);
+        if (element == null || texture == null) return;
+        texture.filterMode = FilterMode.Point;
+        element.style.backgroundImage = new StyleBackground(texture);
+    }
 
     private void SubmitJoin()
     {

@@ -51,6 +51,7 @@ public class MainMenuManager : MonoBehaviour
             return;
         }
         ShowModePanel(true);
+        SoundManager.Play(SoundManager.Cue.Click);
     }
 
     // Botones de la ventana
@@ -65,6 +66,7 @@ public class MainMenuManager : MonoBehaviour
     {
         if (!CanLoad(gameplaySceneName)) return;
 
+        SoundManager.Play(SoundManager.Cue.Click);
         Gamesettings.Select(mode); // evita arrastrar el modo de una partida anterior
         isLoading = true;
         sceneController.LoadSceneByName(gameplaySceneName);
@@ -74,6 +76,7 @@ public class MainMenuManager : MonoBehaviour
     public void OnOptionsButtonClicked()
     {
         if (!CanLoad(optionsSceneName)) return;
+        SoundManager.Play(SoundManager.Cue.Click);
         isLoading = true;
         sceneController.LoadSceneByName(optionsSceneName);
     }
@@ -82,6 +85,7 @@ public class MainMenuManager : MonoBehaviour
     public void OnHowToPlayButtonClicked()
     {
         if (!CanLoad(howToPlaySceneName)) return;
+        SoundManager.Play(SoundManager.Cue.Click);
         isLoading = true;
         sceneController.LoadSceneByName(howToPlaySceneName);
     }
